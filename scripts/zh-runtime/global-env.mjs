@@ -35,7 +35,10 @@ export function injectGlobalEnv(buildDir, templatePath) {
     for (const match of item.source.matchAll(/async function ([\w$]+)\(([^(){}]*)\)\{/g)) {
       const start = match.index + match[0].length - 1;
       const body = item.source.slice(start, bodyEnd(item.source, start));
-      if (!body.includes('hawser-standard') || !body.includes('hawser-edge') || !body.includes('vars from .env file for Hawser injection')) continue;
+      // v1.0.62 logs the selected env filename dynamically instead of ".env file".
+      // Keep the routing/log anchors without binding discovery to that filename.
+      if (!body.includes('hawser-standard') || !body.includes('hawser-edge') ||
+          !body.includes('vars from ') || !body.includes(' for Hawser injection')) continue;
       const params = match[2].split(',');
       if (params.length !== 6 || !params.every(param => /^[\w$]+$/.test(param))) throw new Error('GlobalEnv: upstream Compose signature changed');
       targets.push({ ...item, start, params });

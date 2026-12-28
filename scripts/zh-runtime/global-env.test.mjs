@@ -109,6 +109,44 @@ test('fail builds on missing/ambiguous dispatcher and changed signatures', () =>
   }
 });
 
+test('dynamic Hawser env filenames preserve global defaults, native arguments and idempotence', async () => {
+  const build = path.join(temporary, 'dynamic-env-file');
+  const server = path.join(build, 'server');
+  fs.mkdirSync(server, { recursive: true });
+  fs.writeFileSync(path.join(build, 'package.json'), '{"type":"module"}');
+  const dispatcher = 'import {basename} from "node:path";async function native(op,options,compose,envVars,secretVars,onLine){' +
+    'const file=options.envPath;console.log(`Read ${Object.keys(envVars||{}).length} vars from ${basename(file)} for Hawser injection`);' +
+    'switch(options.connectionType){case"hawser-standard":case"hawser-edge":default:return {op,options,compose,envVars,secretVars,onLine}}}export {native};';
+  const file = path.join(server, 'stacks.js');
+  fs.writeFileSync(file, dispatcher);
+  fs.writeFileSync(path.join(server, 'db.js'), 'const ns={getConfigSets:get};async function get(){return [{name:"全局变量",envVars:[{key:"APP_SHARED",value:"shared-default"},{key:"APP_LOCAL",value:"global-default"}]}]}export { get as sets };');
+  assert.equal(injectGlobalEnv(build, templatePath).patched, true);
+  const patched = fs.readFileSync(file, 'utf8');
+  assert.equal(injectGlobalEnv(build, templatePath).patched, false);
+  assert.equal(fs.readFileSync(file, 'utf8'), patched);
+  const { native } = await import(pathToFileURL(file));
+  process.env.ZH_GLOBAL_ENV_CONFIG_SET = '全局变量';
+  const envPath = path.join(build, 'custom.env');
+  fs.writeFileSync(envPath, 'APP_LOCAL=from-file\n');
+  const env = { APP_DB: 'db' }, secret = { APP_SECRET: 'secret' }, onLine = () => {};
+  for (const connectionType of ['local', 'hawser-standard', 'hawser-edge']) {
+    const opts = { workingDir: build, envPath, connectionType };
+    const result = await native('up', opts, 'original compose', env, secret, onLine);
+    assert.deepEqual(result.secretVars, { APP_SHARED: 'shared-default', APP_SECRET: 'secret' });
+    assert.equal(result.options, opts);
+    assert.equal(result.envVars, env);
+    assert.equal(result.onLine, onLine);
+    assert.equal(result.compose, 'original compose');
+    assert.equal(result.op, 'up');
+  }
+  assert.deepEqual(secret, { APP_SECRET: 'secret' });
+  assert.deepEqual(env, { APP_DB: 'db' });
+  assert.equal(fs.readFileSync(envPath, 'utf8'), 'APP_LOCAL=from-file\n');
+  // A second dispatcher must still fail, even when its filename log is dynamic.
+  fs.writeFileSync(path.join(server, 'duplicate.js'), dispatcher);
+  assert.throws(() => injectGlobalEnv(build, templatePath), /expected one Compose dispatcher, found 2/);
+});
+
 test('resolve official Rollup exports with spaces, newlines and shorthand, then call the real binding', async () => {
   const cases = [
     ['rollup', 'const ns={getConfigSets:get};export { other as a, get as bM, last as c };'],
