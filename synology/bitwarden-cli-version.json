@@ -1,0 +1,6 @@
+{
+  "version": "2026.11.1",
+  "sha256": "242d77fa741230cbc2f4972eecfc709c73e431cb46adfbd6dade1f367e5a5262",
+  "sourceUrl": "https://github.com/bitwarden/clients/archive/44e7e9727ca78de9ca3e9a7ecea1f187165c8ce1.tar.gz",
+  "sdkSourceUrl": "https://github.com/bitwarden/sdk-internal/archive/5b7fbb413cf0eff108b0abdbc22607945cc36d8b.tar.gz"
+}

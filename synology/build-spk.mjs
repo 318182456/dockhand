@@ -6,12 +6,14 @@ import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 const here=path.dirname(fileURLToPath(import.meta.url)),args=process.argv.slice(2),options={};
 for(let i=0;i<args.length;i+=2)options[args[i].replace(/^--/,'')]=args[i+1];
-for(const key of ['app','node','compose','out','build'])if(!options[key])throw Error('Missing --'+key);
+for(const key of ['app','node','compose','bw-archive','out','build'])if(!options[key])throw Error('Missing --'+key);
 if(!/^[0-9]+$/.test(options.build))throw Error('Build must be numeric');
 const version=JSON.parse(fs.readFileSync(path.join(options.app,'package.json'),'utf8')).version+'-'+options.build;
 const lock=JSON.parse(fs.readFileSync(path.join(here,'compose-version.json'),'utf8'));
+const bitwarden=JSON.parse(fs.readFileSync(path.join(here,'bitwarden-cli-version.json'),'utf8'));
 function hash(file,algorithm){return createHash(algorithm).update(fs.readFileSync(file)).digest('hex');}
 if(hash(options.compose,'sha256')!==lock.sha256)throw Error('Compose binary checksum mismatch');
+if(hash(options['bw-archive'],'sha256')!==bitwarden.sha256)throw Error('Bitwarden CLI archive checksum mismatch');
 const staging=fs.mkdtempSync(path.join(os.tmpdir(),'dockhand-spk-')),payload=path.join(staging,'payload'),outer=path.join(staging,'outer');
 fs.mkdirSync(payload);fs.mkdirSync(outer);
 try{
@@ -23,7 +25,15 @@ try{
  fs.mkdirSync(path.join(payload,'runtime','bin'),{recursive:true});
  fs.copyFileSync(options.node,path.join(payload,'runtime','node'));
  fs.copyFileSync(options.compose,path.join(payload,'runtime','bin','docker-compose'));
- for(const name of ['node','bin/docker-compose','bootstrap.sh'])fs.chmodSync(path.join(payload,'runtime',name),0o755);
+ const bwFile=fs.openSync(path.join(payload,'runtime','bin','bw'),'wx');
+ try{
+  const result=spawnSync('unzip',['-p',path.resolve(options['bw-archive']),'bw'],{stdio:['ignore',bwFile,'inherit']});
+  if(result.error)throw result.error;
+  if(result.status!==0)throw Error('Bitwarden CLI extraction failed');
+ }finally{fs.closeSync(bwFile);}
+ const bwNotices=path.join(payload,'runtime','licenses','bitwarden-cli');
+ fs.writeFileSync(path.join(bwNotices,'SOURCE.txt'),`Bitwarden Password Manager CLI (OSS) ${bitwarden.version}\nCLI source and build scripts: ${bitwarden.sourceUrl}\nBundled SDK source: ${bitwarden.sdkSourceUrl}\n`);
+ for(const name of ['node','bin/docker-compose','bin/bw','bootstrap.sh'])fs.chmodSync(path.join(payload,'runtime',name),0o755);
  const icon=path.join(app,'build','client','android-chrome-512x512.png');
  fs.copyFileSync(icon,path.join(outer,'PACKAGE_ICON.PNG'));fs.copyFileSync(icon,path.join(outer,'PACKAGE_ICON_256.PNG'));
  const ui=path.join(payload,'ui');fs.cpSync(path.join(here,'package','ui'),ui,{recursive:true});fs.mkdirSync(path.join(ui,'images'),{recursive:true});

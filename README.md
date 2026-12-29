@@ -87,6 +87,8 @@ volumes:
 
 原生版在宿主机运行 Dockhand，继续使用 Container Manager 提供的 Docker 引擎。支持 DSM 7.4 的 x86_64 / broadwellnkv2；程序、固定版本 Compose 和守护程序打包到 SPK，用户数据库及凭据不进入安装包。
 
+SPK 内置开源版 Bitwarden CLI（`runtime/bin/bw`），供 Vaultwarden 密钥提供者使用。原生套件默认使用内置 CLI，已有的绝对路径 `DOCKHAND_BW_PATH` 优先。随套件提供 GPL v3.0 许可证，版本与对应源码见 [CLI 版本锁定](synology/bitwarden-cli-version.json)。
+
 首次安装后，由管理员执行一次引导，并选择有权管理 Docker 项目目录的 NAS 账号：
 
 ```sh

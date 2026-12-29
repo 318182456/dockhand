@@ -28,7 +28,7 @@ jobs:
         run: |
           docker pull ghcr.io/318182456/dockhand:latest
           IMAGE=$(docker image inspect ghcr.io/318182456/dockhand:latest --format '{{index .RepoDigests 0}}')
-          SOURCE=$(git ls-tree -r HEAD synology/package synology/build-spk.mjs synology/from-image.sh synology/compose-version.json | sha256sum | cut -d' ' -f1)
+          SOURCE=$(git ls-tree -r HEAD synology/package synology/build-spk.mjs synology/from-image.sh synology/compose-version.json synology/bitwarden-cli-version.json | sha256sum | cut -d' ' -f1)
           IDENTITY="$IMAGE|$SOURCE"
           echo "identity=$IDENTITY" >> "$GITHUB_OUTPUT"
           mkdir -p "$RUNNER_TEMP/native-prev"
@@ -54,7 +54,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG=$(node -p "JSON.parse(require('fs').readFileSync('$RUNNER_TEMP/native-spk/synology-manifest.json')).packages[0].tag")
-          gh release create "$TAG" "$RUNNER_TEMP/native-spk/"* --target "$GITHUB_SHA" --title "Dockhand Native ${TAG#synology-v}" --notes "Native Synology package with registry mirrors, pull progress and independent database settings. Requires DSM 7.4 x86_64 and Container Manager. Initial host service setup is required."
+          BW_SOURCE=$(node -p "require('./synology/bitwarden-cli-version.json').sourceUrl")
+          BW_SDK_SOURCE=$(node -p "require('./synology/bitwarden-cli-version.json').sdkSourceUrl")
+          NOTES=$(printf '%s\n\n%s\n' 'Native Synology package with registry mirrors, pull progress and independent database settings. Requires DSM 7.4 x86_64 and Container Manager. Initial host service setup is required.' "Corresponding source: [Bitwarden CLI]($BW_SOURCE) and [its embedded SDK]($BW_SDK_SOURCE).")
+          gh release create "$TAG" "$RUNNER_TEMP/native-spk/"* --target "$GITHUB_SHA" --title "Dockhand Native ${TAG#synology-v}" --notes "$NOTES"
       - name: Update package source catalog
         if: steps.plan.outputs.changed == 'true'
         env:

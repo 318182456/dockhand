@@ -19,4 +19,6 @@ version=$(node -p "require('$root/synology/compose-version.json').version")
 checksum=$(node -p "require('$root/synology/compose-version.json').sha256")
 curl --fail --location --retry 3 "https://github.com/docker/compose/releases/download/$version/docker-compose-linux-x86_64" -o "$stage/docker-compose"
 printf '%s  %s\n' "$checksum" "$stage/docker-compose" | sha256sum -c -
-node "$root/synology/build-spk.mjs" --app "$stage/app" --node "$stage/node" --compose "$stage/docker-compose" --out "$output" --build "$build"
+bw_version=$(node -p "require('$root/synology/bitwarden-cli-version.json').version")
+curl --fail --location --retry 3 "https://github.com/bitwarden/clients/releases/download/cli-v$bw_version/bw-oss-linux-$bw_version.zip" -o "$stage/bw.zip"
+node "$root/synology/build-spk.mjs" --app "$stage/app" --node "$stage/node" --compose "$stage/docker-compose" --bw-archive "$stage/bw.zip" --out "$output" --build "$build"

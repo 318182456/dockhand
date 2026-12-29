@@ -22,6 +22,7 @@ function launch(){
  const link=path.join(plugins,'docker-compose');if(!fs.existsSync(link))fs.symlinkSync(path.join(root,'runtime','bin','docker-compose'),link);
  const env={...process.env,...settings,NODE_ENV:'production',DOCKHAND_RUNTIME:'native',HOST:'127.0.0.1',PORT:String(backendPort)};
  env.PATH=path.join(root,'runtime','bin')+':/var/packages/ContainerManager/target/usr/bin:/usr/local/bin:/usr/bin:/bin';
+ env.DOCKHAND_BW_PATH ||= path.join(root,'runtime','bin','bw');
  child=spawn(path.join(root,'runtime','node'),[path.join(root,'app','server.js')],{cwd:path.join(root,'app'),env,stdio:'inherit'});
  child.on('error',()=>{state='paused';console.error('Native Dockhand could not start');});
  child.on('exit',()=>{
